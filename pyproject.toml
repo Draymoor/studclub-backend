@@ -13,19 +13,6 @@ dependencies = [
     "bcrypt>=4",
 ]
 
-[tool.setuptools]
-package-dir = {server = "server"}
-
-[project.scripts]
-schedule-db-upgrade = "server.cli:db_upgrade"
-schedule-db-downgrade = "server.cli:db_downgrade"
-schedule-db-revision = "server.cli:db_revision"
-schedule-serve = "server.cli:serve"
-schedule-seed = "server.cli:seed"
-
-[tool.setuptools.package-data]
-server = ["migrations/**/*", "alembic.ini"]
-
 [project.optional-dependencies]
 dev = [
     "pytest",
