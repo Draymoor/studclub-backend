@@ -1,7 +1,7 @@
 # Перенос mocks/booking-batch.test.ts.
 import pytest
 
-from .conftest import DEMO_DATE, Server, login, shift_date, week_start
+from .conftest import DEMO_DATE, TEST_DATABASE_URL, Server, login, shift_date, week_start
 from server.app.models import Event
 
 URL = '/api/me/bookings'
@@ -117,14 +117,18 @@ async def test_retries_return_original_result_scoped_to_user(server):
 
 
 async def test_retries_are_scoped_to_server_instance(server, tmp_path):
+    # request-identifiers хранятся в памяти процесса: после «рестарта» (свежая
+    # копия БД) повторный запрос с тем же requestId обрабатывается заново.
     from server.app.main import create_app
+    from server.seed import seed_all
+    from .conftest import Server, clear_database
     cookies = await login(server)
     first = await server.post(URL, cookies=cookies, json=INPUT)
     assert first.status_code == 201
     bookings = first.json()['bookings']
 
-    from server.seed import seed_all
-    restarted_app = create_app(f"sqlite:///{tmp_path / 'restart.db'}", create_tables=True)
+    restarted_app = create_app(TEST_DATABASE_URL, create_tables=True)
+    clear_database(restarted_app)
     with restarted_app.state.Session() as db:
         seed_all(db)
     restarted = Server(restarted_app)

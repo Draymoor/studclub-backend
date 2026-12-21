@@ -1,5 +1,5 @@
 # Перенос mocks/session.test.ts.
-from .conftest import DEMO_DATE, TOMORROW, Server, login, week_start
+from .conftest import DEMO_DATE, TEST_DATABASE_URL, TOMORROW, Server, login, week_start
 
 DEMO_WEEK = week_start(DEMO_DATE)
 BOOKINGS_URL = f'/api/me/bookings?weekStart={DEMO_WEEK}'
@@ -93,10 +93,15 @@ async def test_login_rotates_session_without_affecting_other_browsers(server):
 
 
 async def test_new_instance_does_not_accept_previous_sessions(server, tmp_path):
+    # Сессии хранятся в БД; чистая копия БД имитирует «новый процесс»: cookie
+    # старой сессии указывают на удалённые строки, поэтому ответ — гость.
     from server.app.main import create_app
-    _, cookies = await _login(server, 'anna')
     from server.seed import seed_all
-    restarted_app = create_app(f"sqlite:///{tmp_path / 'restarted.db'}", create_tables=True)
+    from .conftest import Server, clear_database
+    _, cookies = await _login(server, 'anna')
+    assert (await server.get('/api/session', cookies=cookies)).json()['user']['id'] == 'anna'
+    restarted_app = create_app(TEST_DATABASE_URL, create_tables=True)
+    clear_database(restarted_app)
     with restarted_app.state.Session() as db:
         seed_all(db)
     restarted = Server(restarted_app)

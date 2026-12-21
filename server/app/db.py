@@ -9,11 +9,6 @@ class Base(DeclarativeBase):
 
 
 def make_engine(database_url: str):
-    from sqlalchemy.pool import StaticPool
-
-    if database_url == 'sqlite://':
-        return create_engine(database_url, future=True, poolclass=StaticPool,
-                             connect_args={'check_same_thread': False})
     return create_engine(database_url, future=True)
 
 

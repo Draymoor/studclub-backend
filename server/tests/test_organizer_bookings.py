@@ -1,7 +1,7 @@
 # Перенос mocks/organizer-bookings.test.ts.
 import pytest
 
-from .conftest import DEMO_DATE, Server, login, shift_date, week_start
+from .conftest import DEMO_DATE, TEST_DATABASE_URL, Server, login, shift_date, week_start
 
 ROUTE = '/api/organizer/bookings'
 MONDAY = shift_date(week_start(DEMO_DATE), 14)
@@ -10,10 +10,9 @@ COUNT_URL = f'{ROUTE}/count'
 
 
 @pytest.fixture
-async def seeded_server(tmp_path):
-    from server.app.main import create_app
+async def seeded_server(fresh_app):
     from server.seed import seed_all
-    app = create_app(f"sqlite:///{tmp_path / 'org.db'}", create_tables=True)
+    app = fresh_app
     with app.state.Session() as db:
         seed_all(db)
     srv = Server(app)

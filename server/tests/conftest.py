@@ -1,4 +1,4 @@
-# Фикстуры pytest: приложение на SQLite + сид; httpx-клиент с сессиями.
+# Фикстуры pytest: приложение на тестовой БД (DATABASE_TEST_URL) + сид; httpx-клиент с сессиями.
 import os
 import sys
 import pytest
@@ -10,6 +10,8 @@ from httpx import ASGITransport, AsyncClient  # noqa: E402
 from server.app.main import create_app  # noqa: E402
 from server.seed import DEMO_DATE, TOMORROW  # noqa: E402
 
+from server.app.config import DATABASE_TEST_URL as TEST_DATABASE_URL
+
 
 def week_start(value: str) -> str:
     from datetime import date
@@ -20,6 +22,23 @@ def week_start(value: str) -> str:
 def shift_date(value: str, days: int) -> str:
     from datetime import date, timedelta
     return (date.fromisoformat(value) + timedelta(days=days)).isoformat()
+
+
+def clear_database(app):
+    # Полная очистка таблиц: сид в fixtures каждого теста создаёт данные заново.
+    import server.app.models as models
+    with app.state.Session() as db:
+        db.query(models.OrganizerEventMove).delete()
+        db.query(models.OrganizerEventCreation).delete()
+        db.query(models.UserPublication).delete()
+        db.query(models.UserSubmission).delete()
+        db.query(models.BookingEventSnapshot).delete()
+        db.query(models.Booking).delete()
+        db.query(models.Event).delete()
+        db.query(models.Session).delete()
+        db.query(models.User).delete()
+        db.query(models.Room).delete()
+        db.commit()
 
 
 class Server:
@@ -72,12 +91,34 @@ class Server:
 @pytest.fixture
 async def server(tmp_path):
     from server.seed import seed_all
-    app = create_app(f"sqlite:///{tmp_path / 'test.db'}", create_tables=True)
+    app = create_app(TEST_DATABASE_URL, create_tables=True)
+    clear_database(app)
     with app.state.Session() as db:
         seed_all(db)
     srv = Server(app)
     yield srv
     await srv.aclose()
+
+
+@pytest.fixture
+async def fresh_app(tmp_path):
+    # Чистый app без сидов (для тестов с собственным сидом): таблицы созданы, БД очищена.
+    app = create_app(TEST_DATABASE_URL, create_tables=True)
+    clear_database(app)
+    yield app
+    app.state.engine.dispose()
+
+
+@pytest.fixture
+async def fresh_restarted_app(tmp_path):
+    # «Новый процесс»: БД полностью очищена и засеяна заново.
+    from server.seed import seed_all
+    app = create_app(TEST_DATABASE_URL, create_tables=True)
+    clear_database(app)
+    with app.state.Session() as db:
+        seed_all(db)
+    yield app
+    app.state.engine.dispose()
 
 
 async def login(srv: Server, name: str = 'anna'):

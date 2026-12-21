@@ -1,4 +1,4 @@
-from .conftest import DEMO_DATE, Server, login, shift_date, week_start
+from .conftest import DEMO_DATE, TEST_DATABASE_URL, Server, login, shift_date, week_start
 
 BOOKING_ID = 'study-group'
 URL = f'/api/me/bookings/{BOOKING_ID}'
@@ -88,11 +88,10 @@ async def test_moving_booking_updates_weeks_and_repeat_save_single_entry(server)
         assert [item for item in weekly.json() if item['id'] == BOOKING_ID] == expected
 
 
-async def test_confirmed_booking_is_readable_but_not_editable(server, tmp_path):
-    from server.app.main import create_app
+async def test_confirmed_booking_is_readable_but_not_editable(fresh_app):
     from .conftest import Server
     from server.seed import seed_all
-    app = create_app(f"sqlite:///{tmp_path / 'confirmed.db'}", create_tables=True)
+    app = fresh_app
     with app.state.Session() as db:
         seed_all(db)
         from server.app.models import Booking

@@ -1,8 +1,7 @@
 # Словари событий и заявок, общие операции над ними.
 from sqlalchemy.orm import Session
 
-from ..models import Booking, Event, OrganizerEventCreation, OrganizerEventMove, User, UserPublication, UserSubmission
-from ..validation import ApiError, fields_changed, slots_overlap, week_start
+from ..models import Booking, Event, User
 
 
 def event_dict(event: Event) -> dict:
@@ -18,7 +17,7 @@ def event_dict(event: Event) -> dict:
     }
 
 
-def booking_dict(booking: Booking, *, with_owner: bool = False) -> dict:
+def booking_dict(booking: Booking) -> dict:
     data = {
         'id': booking.id,
         'date': booking.date,
@@ -73,30 +72,5 @@ def cancel_event_booking(db: Session, event: Event) -> None:
     booking.event_id = None
 
 
-def own_bookings(db: Session, user: User):
-    return db.query(Booking).filter(Booking.user_id == user.id).order_by(Booking.id).all()
-
-
-def pending_bookings(db: Session, week: str | None):
-    query = db.query(Booking).filter(Booking.status == 'pending').order_by(Booking.id)
-    if week is not None:
-        query = query.filter(Booking.date.isnot(None))
-    return query.all()
-
-
 def pending_count(db: Session) -> int:
     return db.query(Booking).filter(Booking.status == 'pending').count()
-
-
-def _retry_lookup(db: Session, model, user_id: str, request_id: str):
-    return db.get(model, {'user_id': user_id, 'request_id': request_id})
-
-
-def retry_or_conflict(db: Session, model, user_id: str, request_id: str, body: dict, message: str, with_result: bool = True):
-    # Возвращает сохранённый snapshot или None; при несовпадении body — 409.
-    previous = _retry_lookup(db, model, user_id, request_id)
-    if previous is None:
-        return None
-    if previous.body_json == body:
-        return previous.result_json if with_result else previous
-    raise ApiError(409, message)

@@ -1,7 +1,7 @@
 # Перенос mocks/server.test.ts (демо-данные на Sunday, January 3 in Moscow).
 import pytest
 
-from .conftest import Server, login
+from .conftest import TEST_DATABASE_URL, Server, login
 
 WEEK_PREVIOUS = '2026-12-28'
 WEEK_NEXT = '2027-01-04'
@@ -9,11 +9,10 @@ WEEK_LATER = '2027-01-11'
 
 
 @pytest.fixture
-async def frozen_server(tmp_path):
+async def frozen_server(fresh_app):
     # Сид с demoDate = 2027-01-03 (Sunday), как в server.test.ts.
-    from server.app.main import create_app
     from server.seed import seed_all
-    app = create_app(f"sqlite:///{tmp_path / 'frozen.db'}", create_tables=True)
+    app = fresh_app
     with app.state.Session() as db:
         seed_all(db, '2027-01-03', '2027-01-04')
     srv = Server(app)
